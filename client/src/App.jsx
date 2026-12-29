@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import VoiceInput from './VoiceInput.jsx';
+import { parseExpense } from './parse.js';
 
 async function api(url, method = 'GET', body) {
   const res = await fetch(`/api/${url}`, {
@@ -58,6 +60,9 @@ export default function App() {
       <h1>Kharcha</h1>
       {error && <p role="alert">{error}</p>}
 
+      <VoiceInput onText={(said) => setForm(parseExpense(said, categories))} />
+      {form.spokenText && <p role="status">Heard “{form.spokenText}”. Check the details, then confirm.</p>}
+
       <form onSubmit={save}>
         <input type="number" min="0.01" step="0.01" placeholder="Amount (₹)" aria-label="Amount" required {...field('amount')} />
         <select aria-label="Category" required {...field('categoryId')}>
@@ -66,8 +71,8 @@ export default function App() {
         </select>
         <input placeholder="Note" aria-label="Note" {...field('note')} />
         <input type="date" aria-label="Date" required {...field('date')} />
-        <button>{form.id ? 'Save changes' : 'Add expense'}</button>
-        {form.id && <button type="button" onClick={() => setForm(blank())}>Cancel</button>}
+        <button>{form.id ? 'Save changes' : form.spokenText ? 'Confirm and save' : 'Add expense'}</button>
+        {(form.id || form.spokenText) && <button type="button" onClick={() => setForm(blank())}>Cancel</button>}
       </form>
 
       <h2>Expenses</h2>
