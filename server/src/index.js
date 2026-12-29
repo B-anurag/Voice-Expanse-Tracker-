@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import { Category, Expense } from './models.js';
+import { categorize } from './categorize.js';
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_ORIGIN }), express.json());
@@ -35,6 +36,7 @@ function crud(path, Model, fields, { sort, check, beforeDelete } = {}) {
   });
 }
 
+app.post('/api/categorize', categorize);
 crud('/api/categories', Category, ['name', 'keywords'], {
   sort: { name: 1 },
   beforeDelete: async (id, userId) => {

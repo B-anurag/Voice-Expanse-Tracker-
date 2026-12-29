@@ -21,6 +21,7 @@ export default function App() {
   const [expenses, setExpenses] = useState([]);
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
+  const [hint, setHint] = useState(null);
 
   const load = async () => {
     const [c, e] = await Promise.all([api('categories'), api('expenses')]);
@@ -39,8 +40,34 @@ export default function App() {
     const body = { ...rest, amount: Math.round(Number(rest.amount) * 100), date: `${rest.date}T12:00:00+05:30` };
     run(async () => {
       await api(id ? `expenses/${id}` : 'expenses', id ? 'PATCH' : 'POST', body);
-      setForm(blank());
+      await learn();
+      setForm(blank()); setHint(null);
     });
+  };
+
+  const hear = async (said) => {
+    const parsed = parseExpense(said, categories);
+    setForm(parsed); setHint(null); setError('');
+    if (parsed.categoryId) return;
+    try {
+      const found = await api('categorize', 'POST', { text: parsed.spokenText });
+      setHint({ ...found, text: parsed.spokenText });
+      if (found.categoryId) setForm((f) =>
+        f.spokenText === parsed.spokenText && !f.categoryId ? { ...f, categoryId: found.categoryId } : f);
+    } catch (e) { setError(e.message); }
+  };
+
+  const createSuggested = () => run(async () => {
+    const c = await api('categories', 'POST', { name: hint.newName, keywords: hint.keyword ? [hint.keyword] : [] });
+    setForm((f) => ({ ...f, categoryId: c._id }));
+    setHint({ ...hint, newName: '' });
+  });
+
+  // Remember the word for whichever category was confirmed, so AI isn't needed next time
+  const learn = async () => {
+    const c = categories.find((x) => x._id === form.categoryId);
+    if (!c || !hint?.keyword || hint.text !== form.spokenText || c.keywords.includes(hint.keyword)) return;
+    await api(`categories/${c._id}`, 'PATCH', { keywords: [...c.keywords, hint.keyword] });
   };
 
   const editCategory = (c) => {
@@ -60,8 +87,12 @@ export default function App() {
       <h1>Kharcha</h1>
       {error && <p role="alert">{error}</p>}
 
-      <VoiceInput onText={(said) => setForm(parseExpense(said, categories))} />
+      <VoiceInput onText={hear} />
       {form.spokenText && <p role="status">Heard “{form.spokenText}”. Check the details, then confirm.</p>}
+
+      {hint?.newName && hint.text === form.spokenText && !form.categoryId && (
+        <button type="button" onClick={createSuggested}>Create category “{hint.newName}”</button>
+      )}
 
       <form onSubmit={save}>
         <input type="number" min="0.01" step="0.01" placeholder="Amount (₹)" aria-label="Amount" required {...field('amount')} />
